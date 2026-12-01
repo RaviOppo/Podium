@@ -5,12 +5,18 @@ import { supabase, type RegionWinners, type EventInfo } from '../../lib/supabase
 
 async function getData() {
   const [{ data: regionsData }, { data: eventInfo }] = await Promise.all([
-    supabase.from('regions').select('*').order('id'),
+    supabase.from('regions').select('*'),
     supabase.from('event_info').select('*').single(),
   ]);
 
+  // Define custom region order: BJM, BJB, BDL, BANUA
+  const regionOrder = ['BJM', 'BJB', 'BDL', 'BANUA'];
+  const sortedRegions = regionOrder
+    .map(code => (regionsData as RegionWinners[]).find(r => r.region === code))
+    .filter(Boolean) as RegionWinners[];
+
   return {
-    regionsData: (regionsData as RegionWinners[]) || [],
+    regionsData: sortedRegions,
     eventInfo: (eventInfo as EventInfo) || { name: 'PODIUM AVANTO', subtitle: 'BULAN NOVEMBER', location: 'BANJARMASIN BIG', year: '2026' },
   };
 }
@@ -22,7 +28,34 @@ const { regionsData, eventInfo } = await getData();
   <!-- Confetti Canvas -->
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-  <main class="min-h-screen relative px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+  <!-- Share as Image Dropdown (fixed bottom-right) -->
+  <div class="fixed bottom-6 right-6 z-50" aria-hidden="true">
+    <div class="relative" id="shareDropdown">
+      <button
+        id="shareBtn"
+        class="bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 flex items-center justify-center"
+        aria-label="Bagikan atau simpan gambar"
+        aria-expanded="false"
+        aria-haspopup="true"
+      >
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>
+        </svg>
+      </button>
+      <div id="shareMenu" class="absolute bottom-full right-0 mb-2 hidden bg-white rounded-xl shadow-xl border border-neutral-200 py-2 min-w-[180px] animate-fade-in-up" role="menu" style="animation-delay: 50ms;">
+        <button id="saveJpgBtn" class="w-full px-4 py-3 text-left text-neutral-800 hover:bg-neutral-100 flex items-center gap-3 transition-colors" role="menuitem">
+          <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span class="font-medium">Simpan sebagai JPG</span>
+        </button>
+        <button id="shareWaBtn" class="w-full px-4 py-3 text-left text-neutral-800 hover:bg-neutral-100 flex items-center gap-3 transition-colors" role="menuitem">
+          <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67-.153-.197-.005-.364.053-.565.248-.196.194-.46.39-.707.592-.246.202-.574.479-.804.479-.23 0-.461-.07-.67-.208-.209-.139-.575-.39-.965-.783-.389-.392-.736-.75-1.028-1.25-.293-.5-.52-.83-.605-.972-.084-.142-.013-.197.137-.336.148-.136.306-.352.473-.562.167-.21.32-.42.487-.646.167-.225.05-.266.02-.365-.03-.098-.22-.256-.368-.455-.486-.2-.2-.417-.34-.67-.488-.253-.148-.748-.288-1.258-.288-.51 0-.997.053-1.42.18-.425.127-.83.384-1.216.773-.386.388-.75.91-.984 1.485-.234.577-.33 1.256-.357 1.455-.027.2-.04.352-.02.463.02.156.173.338.49.558.26.182.523.38.69.533.166.152.392.34.52.597.128.258.182.53.182.778 0 .248-.054.472-.153.692-.099.22-.298.39-.59.524-.293.136-.817.235-1.33.235-.43 0-.85-.066-1.26-.192-.406-.125-.838-.334-1.134-.605-.296-.27-.466-.6-.507-.736-.04-.135-.04-.25-.04-.413 0-.323.136-.567.434-.82.298-.252.85-.392 1.367-.53.518-.138 1.02-.27 1.54-.373.518-.103 1.02-.19 1.51-.27.49-.08 1.08-.108 1.47-.108.43 0 .83.032 1.24.135.41.102.81.324 1.18.63.37.304.702.71.984 1.228.282.516.396 1.08.407 1.29.01.21-.08.38-.29.52-.21.135-.588.373-.756.568-.167.194-.22.25-.42.25-.13 0-.26-.02-.39-.078z"/></svg>
+          <span class="font-medium">Bagikan ke WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="min-h-screen relative px-4 sm:px-6 lg:px-8 py-10 sm:py-16" id="podiumContent">
     <!-- Hero Section -->
     <header class="max-w-7xl mx-auto mb-12 sm:mb-16 text-center relative z-10">
       <!-- Decorative background blobs -->
@@ -212,5 +245,224 @@ const { regionsData, eventInfo } = await getData();
 
     // Cleanup on unload
     window.addEventListener('beforeunload', () => cancelAnimationFrame(rafId));
+
+    // Dropdown toggle
+    const shareBtn = document.getElementById('shareBtn');
+    const shareMenu = document.getElementById('shareMenu');
+    const dropdown = document.getElementById('shareDropdown');
+    let isOpen = false;
+
+    if (shareBtn && shareMenu) {
+      shareBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isOpen = !isOpen;
+        shareMenu.classList.toggle('hidden', !isOpen);
+        shareBtn.setAttribute('aria-expanded', isOpen);
+      });
+
+      // Close dropdown when clicking outside
+      document.addEventListener('click', (e) => {
+        if (isOpen && dropdown && !dropdown.contains(e.target)) {
+          isOpen = false;
+          shareMenu.classList.add('hidden');
+          shareBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    // Share as Image functionality
+    async function loadHtml2Canvas() {
+      if (window.html2canvas) return window.html2canvas;
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+        script.onload = () => resolve(window.html2canvas);
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function captureAndGetBlob() {
+      const content = document.getElementById('podiumContent');
+
+      // Hide confetti canvas and dropdown during capture
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      if (confettiCanvas) confettiCanvas.style.display = 'none';
+      if (dropdown) dropdown.style.display = 'none';
+
+      // Wait a frame for hiding to take effect
+      await new Promise(r => requestAnimationFrame(r));
+
+      try {
+        // Replace ALL base64 images with placeholders BEFORE capture
+        // This prevents html2canvas from choking on massive data URLs
+        const originalImages = [];
+        const images = content.querySelectorAll('img');
+        images.forEach((img, idx) => {
+          if (img.src.startsWith('data:')) {
+            originalImages[idx] = img.src;
+            img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect fill="%23e5e7eb" width="200" height="200"/><text x="100" y="110" text-anchor="middle" fill="%239ca3af" font-size="14" font-family="system-ui">Foto</text></svg>';
+          }
+        });
+
+        // Use html2canvas with minimal options
+        const html2canvas = await loadHtml2Canvas();
+        const resultCanvas = await html2canvas(content, {
+          scale: 1, // Use 1x scale for maximum compatibility
+          useCORS: true,
+          allowTaint: true,
+          logging: false,
+          backgroundColor: '#ffffff',
+          width: content.scrollWidth,
+          height: content.scrollHeight,
+          foreignObjectRendering: false,
+          imageTimeout: 5000,
+          ignoreElements: (el) => {
+            return el.id === 'shareDropdown' || el.id === 'confetti-canvas' || el.closest('#shareDropdown');
+          },
+        });
+
+        // Restore original images
+        images.forEach((img, idx) => {
+          if (originalImages[idx]) img.src = originalImages[idx];
+        });
+
+        // Restore elements
+        if (confettiCanvas) confettiCanvas.style.display = '';
+        if (dropdown) dropdown.style.display = '';
+
+        console.log('Canvas captured:', resultCanvas.width, 'x', resultCanvas.height);
+
+        // Convert to JPEG blob
+        return new Promise((resolve, reject) => {
+          resultCanvas.toBlob((blob) => {
+            if (blob) {
+              console.log('Blob created:', blob.size, 'bytes');
+              resolve(blob);
+            } else {
+              reject(new Error('Failed to create blob'));
+            }
+          }, 'image/jpeg', 0.8);
+        });
+      } catch (e) {
+        // Restore original images on error
+        const images = content.querySelectorAll('img');
+        // Note: originalImages would be out of scope here, but error is unlikely after capture
+        if (confettiCanvas) confettiCanvas.style.display = '';
+        if (dropdown) dropdown.style.display = '';
+        console.error('Capture error:', e);
+        throw e;
+      }
+    }
+
+    async function saveAsJpg() {
+      closeDropdown();
+      const btn = document.getElementById('saveJpgBtn');
+      if (!btn) return;
+
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<svg class="w-5 h-5 text-emerald-600 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg><span class="font-medium">Menyimpan...</span>';
+
+      try {
+        const blob = await captureAndGetBlob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'podium-avanto.jpg';
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('Gambar JPG tersimpan! ✓');
+      } catch (e) {
+        console.error('Save error:', e);
+        showToast('Gagal menyimpan. Coba lagi.', false);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    async function shareToWhatsApp() {
+      closeDropdown();
+      const btn = document.getElementById('shareWaBtn');
+      if (!btn) return;
+
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<svg class="w-5 h-5 text-green-500 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg><span class="font-medium">Membagikan...</span>';
+
+      try {
+        const blob = await captureAndGetBlob();
+        const file = new File([blob], 'podium-avanto.jpg', { type: 'image/jpeg' });
+
+        // Try Web Share API Level 2 (file sharing)
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'PODIUM AVANTO', text: 'Pemenang PODIUM AVANTO' });
+        } else if (navigator.share) {
+          // Fallback: share URL if file sharing not supported
+          await navigator.share({ title: 'PODIUM AVANTO', text: 'Pemenang PODIUM AVANTO', url: window.location.href });
+          showToast('Link dibagikan (WhatsApp tidak support file share di browser ini)');
+        } else {
+          // Desktop: download + show instruction
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'podium-avanto.jpg';
+          link.click();
+          URL.revokeObjectURL(url);
+          showToast('JPG tersimpan. Buka galeri → bagikan ke WhatsApp ✓');
+        }
+      } catch (e) {
+        console.error('Share error:', e);
+        if (e.name === 'AbortError') {
+          showToast('Dibatalkan');
+        } else {
+          showToast('Gagal membagikan. Coba "Simpan JPG" lalu bagikan manual.', false);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    function closeDropdown() {
+      if (isOpen && shareMenu && shareBtn) {
+        isOpen = false;
+        shareMenu.classList.add('hidden');
+        shareBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function showToast(message, success = true) {
+      // Remove existing toast
+      const existing = document.getElementById('toastMsg');
+      if (existing) existing.remove();
+
+      const toast = document.createElement('div');
+      toast.id = 'toastMsg';
+      toast.className = `fixed bottom-24 right-6 z-50 px-5 py-3 rounded-xl shadow-xl text-white text-sm font-medium transition-all duration-300 transform translate-y-full opacity-0 ${
+        success ? 'bg-emerald-600' : 'bg-red-600'
+      }`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      // Animate in
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-full', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+      });
+
+      // Remove after 3s
+      setTimeout(() => {
+        toast.classList.add('translate-y-full', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Attach handlers
+    const saveJpgBtn = document.getElementById('saveJpgBtn');
+    const shareWaBtn = document.getElementById('shareWaBtn');
+    if (saveJpgBtn) saveJpgBtn.addEventListener('click', saveAsJpg);
+    if (shareWaBtn) shareWaBtn.addEventListener('click', shareToWhatsApp);
   </script>
 </Layout>

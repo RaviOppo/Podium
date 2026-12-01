@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { supabase } from '../../../lib/supabase';
+import { supabaseAdmin } from '../../../lib/supabase';
 
 export const PUT: APIRoute = async ({ params, request }) => {
   try {
@@ -7,23 +7,25 @@ export const PUT: APIRoute = async ({ params, request }) => {
     const body = await request.json();
     const { winners } = body;
 
+    if (!supabaseAdmin) {
+      return new Response(JSON.stringify({ error: 'Admin client not configured' }), { status: 500 });
+    }
+
     // Get existing region record
-    const { data: existing } = await supabase
+    const { data: existing } = await supabaseAdmin
       .from('regions')
       .select('id')
       .eq('region', region)
       .single();
 
-    const regionData = { region, winners };
-
     if (existing) {
-      const { error } = await supabase
+      const { error } = await supabaseAdmin
         .from('regions')
         .update({ winners })
         .eq('id', existing.id);
       if (error) throw error;
     } else {
-      const { error } = await supabase
+      const { error } = await supabaseAdmin
         .from('regions')
         .insert({ region, winners });
       if (error) throw error;
@@ -38,7 +40,10 @@ export const PUT: APIRoute = async ({ params, request }) => {
 export const GET: APIRoute = async ({ params }) => {
   try {
     const region = params.region;
-    const { data, error } = await supabase
+    if (!supabaseAdmin) {
+      return new Response(JSON.stringify({ error: 'Admin client not configured' }), { status: 500 });
+    }
+    const { data, error } = await supabaseAdmin
       .from('regions')
       .select('*')
       .eq('region', region)

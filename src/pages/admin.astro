@@ -4,12 +4,18 @@ import { supabase, type RegionWinners, type EventInfo } from '../lib/supabase';
 
 async function getData() {
   const [{ data: regionsData }, { data: eventInfo }] = await Promise.all([
-    supabase.from('regions').select('*').order('id'),
+    supabase.from('regions').select('*'),
     supabase.from('event_info').select('*').single(),
   ]);
 
+  // Define custom region order: BJM, BJB, BDL, BANUA
+  const regionOrder = ['BJM', 'BJB', 'BDL', 'BANUA'];
+  const sortedRegions = regionOrder
+    .map(code => (regionsData as RegionWinners[]).find(r => r.region === code))
+    .filter(Boolean) as RegionWinners[];
+
   return {
-    regionsData: (regionsData as RegionWinners[]) || [],
+    regionsData: sortedRegions,
     eventInfo: (eventInfo as EventInfo) || { name: 'PODIUM AVANTO', subtitle: 'BULAN NOVEMBER', location: 'BANJARMASIN BIG', year: '2026' },
   };
 }
@@ -128,7 +134,7 @@ const { regionsData, eventInfo } = await getData();
                   </div>
                   <div class="field-row">
                     <div class="field">
-                      <label>Store</label>
+                      <label>Sales Area</label>
                       <input type="text" id={`store-${region.region}-${w.rank}`} value={w.store} />
                     </div>
                     <div class="field">
@@ -250,7 +256,7 @@ const { regionsData, eventInfo } = await getData();
     function handleImageUpload(input, region, rank) {
       const file = input.files[0];
       if (!file) return;
-      if (file.size > 500000) { alert('Max 500KB'); return; }
+      if (file.size > 5000000) { alert('Max 5MB'); return; }
       const reader = new FileReader();
       reader.onload = e => {
         const prefix = `${region}-${rank}`;

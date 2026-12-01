@@ -1,12 +1,16 @@
 import type { APIRoute } from 'astro';
-import { supabase } from '../../../lib/supabase';
+import { supabaseAdmin } from '../../../lib/supabase';
 
 export const PUT: APIRoute = async ({ request }) => {
   try {
     const body = await request.json();
     const { name, subtitle, location, year } = body;
 
-    const { error } = await supabase
+    if (!supabaseAdmin) {
+      return new Response(JSON.stringify({ error: 'Admin client not configured' }), { status: 500 });
+    }
+
+    const { error } = await supabaseAdmin
       .from('event_info')
       .upsert({ id: 'main', name, subtitle, location, year }, { onConflict: 'id' });
 
@@ -20,7 +24,10 @@ export const PUT: APIRoute = async ({ request }) => {
 
 export const GET: APIRoute = async () => {
   try {
-    const { data, error } = await supabase.from('event_info').select('*').single();
+    if (!supabaseAdmin) {
+      return new Response(JSON.stringify({ error: 'Admin client not configured' }), { status: 500 });
+    }
+    const { data, error } = await supabaseAdmin.from('event_info').select('*').single();
     if (error) throw error;
     return new Response(JSON.stringify(data), { status: 200 });
   } catch (error) {
