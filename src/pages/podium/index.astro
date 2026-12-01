@@ -291,105 +291,227 @@ const { regionsData, eventInfo } = await getData();
         if (regionName) regions.push({ name: regionName, winners });
       });
 
-      // Canvas dimensions - fixed size for consistent output
+      // Canvas dimensions - high res for crisp output (2x for retina)
+      const scale = 2;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      const width = 1200;
-      const height = 1600;
+      const width = 1200 * scale;
+      const height = 1700 * scale;
       canvas.width = width;
       canvas.height = height;
+      ctx.scale(scale, scale); // Draw at 1x logical, output 2x
 
-      // Fill white background
+      const W = 1200; // logical width
+      const H = 1700; // logical height
+
+      // Helper: rounded rect
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      // Helper: draw shadow
+      function drawShadow(x, y, w, h, r, blur = 12, color = 'rgba(0,0,0,0.08)') {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = blur;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 4;
+        roundRect(x, y, w, h, r);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+      }
+
+      // Fill background with subtle gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#fafafa');
+      bgGrad.addColorStop(1, '#f0f4f8');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // ===== HEADER =====
+      const headerH = 140;
+      const headerGrad = ctx.createLinearGradient(0, 0, W, headerH);
+      headerGrad.addColorStop(0, '#00b894');
+      headerGrad.addColorStop(0.5, '#00a383');
+      headerGrad.addColorStop(1, '#008f72');
+      ctx.fillStyle = headerGrad;
+      roundRect(0, 0, W, headerH, 0);
+      ctx.fill();
+
+      // Decorative circles
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.arc(W * 0.15, headerH * 0.3, 80, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(W * 0.85, headerH * 0.7, 60, 0, Math.PI * 2); ctx.fill();
+
+      // OPPO Logo
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-
-      // Draw header
-      ctx.fillStyle = '#00b894';
-      ctx.fillRect(0, 0, width, 140);
-
-      // OPPO Logo area
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 48px system-ui, sans-serif';
+      ctx.font = 'bold 56px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('OPPO', width / 2, 70);
+      ctx.fillText('OPPO', W / 2, 68);
 
       // Event title
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 28px system-ui, sans-serif';
-      ctx.fillText('PODIUM AVANTO', width / 2, 110);
+      ctx.font = 'bold 32px system-ui, sans-serif';
+      ctx.fillText('PODIUM AVANTO', W / 2, 108);
 
       // Subtitle
       const subtitleEl = document.querySelector('header h1');
       const subtitle = subtitleEl?.textContent?.trim() || 'BULAN DESEMBER 2026';
-      ctx.font = '18px system-ui, sans-serif';
-      ctx.fillText(subtitle, width / 2, 135);
+      ctx.font = '600 18px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillText(subtitle, W / 2, 132);
 
-      // Draw regions in 2x2 grid
+      // ===== REGIONS GRID =====
       const regionColors = {
-        'BJM': ['#a855f7', '#9333ea'],
-        'BJB': ['#f43f5e', '#ec4899'],
-        'BDL': ['#3b82f6', '#4f46e5'],
-        'BANUA': ['#10b981', '#0d9488'],
+        'BJM': { start: '#a855f7', end: '#9333ea', light: '#f5f0ff' },
+        'BJB': { start: '#f43f5e', end: '#ec4899', light: '#fff0f3' },
+        'BDL': { start: '#3b82f6', end: '#4f46e5', light: '#eff1ff' },
+        'BANUA': { start: '#10b981', end: '#0d9488', light: '#ecfdf5' },
       };
 
       const regionOrder = ['BJM', 'BJB', 'BDL', 'BANUA'];
-      const colWidth = (width - 60) / 2;
-      const rowHeight = (height - 180) / 2;
-      let x = 30, y = 160;
+      const rankIcons = { 1: '🥇', 2: '🥈', 3: '🥉' };
+      const rankLabelColors = { 1: '#b45309', 2: '#374151', 3: '#b45309' };
+      const rankBgColors = {
+        1: ['#fbbf24', '#f59e0b'],
+        2: ['#d1d5db', '#9ca3af'],
+        3: ['#f59e0b', '#d97706']
+      };
 
-      for (let i = 0; i < regionOrder.length; i++) {
-        const regionName = regionOrder[i];
+      const colW = (W - 60) / 2;
+      const rowH = (H - headerH - 60) / 2;
+      let cx = 30, cy = headerH + 20;
+
+      for (let ri = 0; ri < regionOrder.length; ri++) {
+        const regionName = regionOrder[ri];
         const region = regions.find(r => r.name === regionName);
         if (!region) continue;
 
-        const colors = regionColors[regionName] || ['#6b7280', '#4b5563'];
+        const rc = regionColors[regionName] || { start: '#6b7280', end: '#4b5563', light: '#f3f4f6' };
 
-        // Region header background
-        const gradient = ctx.createLinearGradient(x, y, x + colWidth, y + 60);
-        gradient.addColorStop(0, colors[0]);
-        gradient.addColorStop(1, colors[1]);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(x, y, colWidth, 60);
+        // Region column background (rounded top)
+        ctx.fillStyle = '#ffffff';
+        drawShadow(cx, cy, colW, rowH, 20, 16, 'rgba(0,0,0,0.06)');
+
+        // Region header
+        const rhGrad = ctx.createLinearGradient(cx, cy, cx + colW, cy + 70);
+        rhGrad.addColorStop(0, rc.start);
+        rhGrad.addColorStop(1, rc.end);
+        ctx.fillStyle = rhGrad;
+        roundRect(cx, cy, colW, 70, 20);
+        // Clip bottom corners
+        ctx.fillRect(cx, cy + 50, colW, 20);
+        ctx.fill();
+
+        // Region glow accent at bottom
+        const glowGrad = ctx.createLinearGradient(cx, cy + 70, cx + colW, cy + 74);
+        glowGrad.addColorStop(0, 'rgba(255,255,255,0.3)');
+        glowGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(cx, cy + 70, colW, 4);
 
         // Region name
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.font = 'bold 28px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(regionName, x + colWidth / 2, y + 40);
+        ctx.fillText(regionName, cx + colW / 2, cy + 48);
 
-        // Draw 3 winners
-        const winnerHeight = (rowHeight - 70) / 3;
+        // ===== WINNERS =====
+        const cardW = colW - 30;
+        const cardH = (rowH - 85) / 3;
+        const cardX = cx + 15;
+
         for (let j = 0; j < 3; j++) {
           const winner = region.winners.find(w => w.rank === j + 1);
           if (!winner) continue;
 
-          const wy = y + 70 + j * winnerHeight;
-          const cardX = x + 15;
-          const cardWidth = colWidth - 30;
+          const wy = cy + 80 + j * cardH;
+          const isGold = j === 0;
+          const isSilver = j === 1;
+          const isBronze = j === 2;
 
-          // Card background
-          ctx.fillStyle = j === 0 ? '#fffdf5' : (j === 1 ? '#fafafa' : '#fef9f0');
-          ctx.fillRect(cardX, wy, cardWidth, winnerHeight - 10);
+          // Card background with subtle rank tint
+          const cardBg = isGold ? '#fffdf5' : (isSilver ? '#fafafa' : '#fef9f0');
+          ctx.fillStyle = cardBg;
+          drawShadow(cardX, wy, cardW, cardH - 8, 16, 10, 'rgba(0,0,0,0.05)');
 
-          // Rank badge
-          const rankColors = ['#fbbf24', '#9ca3af', '#f59e0b'];
-          ctx.fillStyle = rankColors[j];
-          ctx.beginPath();
-          ctx.arc(cardX + 30, wy + winnerHeight / 2, 25, 0, Math.PI * 2);
+          // Left accent border
+          const borderGrad = ctx.createLinearGradient(cardX, wy, cardX, wy + cardH);
+          borderGrad.addColorStop(0, rankBgColors[j+1][0]);
+          borderGrad.addColorStop(1, rankBgColors[j+1][1]);
+          ctx.fillStyle = borderGrad;
+          roundRect(cardX, wy, 5, cardH - 8, 16);
+          ctx.fillRect(cardX, wy, 5, cardH - 8);
           ctx.fill();
 
-          ctx.fillStyle = j === 1 ? '#1f2937' : '#ffffff';
-          ctx.font = 'bold 20px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(`${j + 1}`, cardX + 30, wy + winnerHeight / 2 + 7);
+          // ===== RANK BADGE (top-left, overlapping) =====
+          const badgeR = 32;
+          const badgeX = cardX - badgeR + 8;
+          const badgeY = wy + 8;
 
-          // Photo placeholder
+          // Badge shadow
+          ctx.shadowColor = 'rgba(0,0,0,0.15)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 3;
+
+          const badgeGrad = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeR * 2, badgeY + badgeR * 2);
+          badgeGrad.addColorStop(0, rankBgColors[j+1][0]);
+          badgeGrad.addColorStop(1, rankBgColors[j+1][1]);
+          ctx.fillStyle = badgeGrad;
+          ctx.beginPath();
+          ctx.arc(badgeX + badgeR, badgeY + badgeR, badgeR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Badge border
+          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          // Rank icon
+          ctx.font = '28px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fff';
+          ctx.fillText(rankIcons[j+1], badgeX + badgeR, badgeY + badgeR + 2);
+
+          // ===== PHOTO =====
+          const photoR = 42;
+          const photoX = cardX + 20 + photoR;
+          const photoY = wy + cardH / 2;
+
+          // Photo ring background
+          const photoRingGrad = ctx.createLinearGradient(photoX - photoR, photoY - photoR, photoX + photoR, photoY + photoR);
+          photoRingGrad.addColorStop(0, rankBgColors[j+1][0]);
+          photoRingGrad.addColorStop(1, rankBgColors[j+1][1]);
+          ctx.fillStyle = photoRingGrad;
+          ctx.beginPath();
+          ctx.arc(photoX, photoY, photoR + 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Photo circle
           ctx.fillStyle = '#e5e7eb';
           ctx.beginPath();
-          ctx.arc(cardX + 90, wy + winnerHeight / 2, 35, 0, Math.PI * 2);
+          ctx.arc(photoX, photoY, photoR, 0, Math.PI * 2);
           ctx.fill();
 
-          // Try to draw actual photo if it's a valid URL (not base64)
+          // Try to draw actual photo
+          let photoDrawn = false;
           if (winner.photoSrc && !winner.photoSrc.startsWith('data:')) {
             try {
               const img = new Image();
@@ -402,64 +524,123 @@ const { regionsData, eventInfo } = await getData();
               if (img.complete && img.naturalWidth > 0) {
                 ctx.save();
                 ctx.beginPath();
-                ctx.arc(cardX + 90, wy + winnerHeight / 2, 35, 0, Math.PI * 2);
+                ctx.arc(photoX, photoY, photoR, 0, Math.PI * 2);
                 ctx.clip();
-                ctx.drawImage(img, cardX + 55, wy + winnerHeight / 2 - 35, 70, 70);
+                ctx.drawImage(img, photoX - photoR, photoY - photoR, photoR * 2, photoR * 2);
                 ctx.restore();
+                photoDrawn = true;
               }
             } catch { /* ignore */ }
           }
 
+          // Overlay gradient on photo
+          const overlayGrad = ctx.createLinearGradient(photoX, photoY - photoR, photoX, photoY + photoR);
+          overlayGrad.addColorStop(0, 'rgba(0,0,0,0)');
+          overlayGrad.addColorStop(1, 'rgba(0,0,0,0.15)');
+          ctx.fillStyle = overlayGrad;
+          ctx.beginPath();
+          ctx.arc(photoX, photoY, photoR, 0, Math.PI * 2);
+          ctx.fill();
+
           // Photo label if no image
-          if (!winner.photoSrc || winner.photoSrc.startsWith('data:')) {
+          if (!photoDrawn) {
             ctx.fillStyle = '#9ca3af';
-            ctx.font = '14px system-ui, sans-serif';
+            ctx.font = '500 14px system-ui, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('Foto', cardX + 90, wy + winnerHeight / 2 + 5);
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Foto', photoX, photoY + 3);
           }
+
+          // ===== RANK LABEL =====
+          const labelY = photoY + photoR + 18;
+          ctx.fillStyle = rankLabelColors[j+1];
+          ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(isGold ? 'JUARA 1' : (isSilver ? 'JUARA 2' : 'JUARA 3'), photoX, labelY);
+
+          // ===== NAME & INFO (right of photo) =====
+          const infoX = photoX + photoR + 18;
+          const infoW = cardX + cardW - infoX - 20;
 
           // Name
           ctx.fillStyle = '#111827';
           ctx.font = 'bold 20px system-ui, sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText(winner.name, cardX + 140, wy + winnerHeight / 2 - 15);
+          ctx.textBaseline = 'alphabetic';
+          // Truncate if too long
+          const maxNameW = infoW;
+          let name = winner.name;
+          while (ctx.measureText(name).width > maxNameW && name.length > 3) {
+            name = name.slice(0, -1);
+          }
+          if (name !== winner.name) name += '…';
+          ctx.fillText(name, infoX, wy + cardH / 2 - 22);
 
-          // Store / Sales Area
-          ctx.fillStyle = '#6b7280';
-          ctx.font = '14px system-ui, sans-serif';
-          ctx.fillText(winner.store, cardX + 140, wy + winnerHeight / 2 + 10);
+          // Store
+          ctx.fillStyle = '#4b5563';
+          ctx.font = '500 14px system-ui, sans-serif';
+          let store = winner.store;
+          while (ctx.measureText(store).width > maxNameW && store.length > 3) {
+            store = store.slice(0, -1);
+          }
+          if (store !== winner.store) store += '…';
+          ctx.fillText(store, infoX, wy + cardH / 2 + 6);
 
           // Sales Area label
           ctx.fillStyle = '#9ca3af';
           ctx.font = '12px system-ui, sans-serif';
-          ctx.fillText('Sales Area', cardX + 140, wy + winnerHeight / 2 + 30);
+          ctx.fillText('Sales Area', infoX, wy + cardH / 2 + 28);
 
-          // Reward
-          const rewardColors = ['#fbbf24', '#9ca3af', '#f59e0b'];
-          ctx.fillStyle = rewardColors[j];
-          ctx.fillRect(cardX + cardWidth - 280, wy + winnerHeight / 2 - 20, 260, 40);
+          // ===== REWARD BADGE (right side) =====
+          const rewardW = 220;
+          const rewardH = 42;
+          const rewardX = cardX + cardW - rewardW - 15;
+          const rewardY = wy + cardH / 2 - rewardH / 2;
 
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 14px system-ui, sans-serif';
+          const rewardGrad = ctx.createLinearGradient(rewardX, rewardY, rewardX + rewardW, rewardY + rewardH);
+          rewardGrad.addColorStop(0, rankBgColors[j+1][0]);
+          rewardGrad.addColorStop(1, rankBgColors[j+1][1]);
+          ctx.fillStyle = rewardGrad;
+          roundRect(rewardX, rewardY, rewardW, rewardH, 12);
+          ctx.fill();
+
+          // Gift icon
+          ctx.font = '18px system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(winner.reward, cardX + cardWidth - 150, wy + winnerHeight / 2 + 5);
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fff';
+          ctx.fillText('🎁', rewardX + 22, rewardY + rewardH / 2);
+
+          // Reward text
+          ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          let reward = winner.reward;
+          while (ctx.measureText(reward).width > rewardW - 50 && reward.length > 3) {
+            reward = reward.slice(0, -1);
+          }
+          if (reward !== winner.reward) reward += '…';
+          ctx.fillText(reward, rewardX + 40, rewardY + rewardH / 2 + 4);
         }
 
-        // Next position
-        if (i === 1) {
-          x = 30;
-          y += rowHeight;
+        // Next column position
+        if (ri === 1) {
+          cx = 30;
+          cy += rowH;
         } else {
-          x += colWidth + 30;
+          cx += colW + 30;
         }
       }
 
-      // Footer
+      // ===== FOOTER =====
       ctx.fillStyle = '#6b7280';
-      ctx.font = '14px system-ui, sans-serif';
+      ctx.font = '500 15px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Selamat kepada semua pemenang! 🎉', width / 2, height - 40);
-      ctx.fillText('PODIUM AVANTO · Banjarmasin BIG', width / 2, height - 20);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Selamat kepada semua pemenang! 🎉', W / 2, H - 38);
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillText('PODIUM AVANTO · Banjarmasin BIG', W / 2, H - 18);
 
       // Convert to blob
       return new Promise((resolve, reject) => {
