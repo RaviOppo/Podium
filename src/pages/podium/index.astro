@@ -270,97 +270,207 @@ const { regionsData, eventInfo } = await getData();
       });
     }
 
-    // Share as Image functionality
-    async function loadHtml2Canvas() {
-      if (window.html2canvas) return window.html2canvas;
-      return new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-        script.onload = () => resolve(window.html2canvas);
-        script.onerror = reject;
-        document.head.appendChild(script);
-      });
-    }
+    // Share as Image functionality - Native canvas drawing (no html2canvas)
 
     async function captureAndGetBlob() {
-      const content = document.getElementById('podiumContent');
+      // Get all winner data from the DOM - no html2canvas needed!
+      const regions = [];
+      document.querySelectorAll('.region-column').forEach(col => {
+        const regionName = col.querySelector('h2')?.textContent?.trim() || '';
+        const winners = [];
+        col.querySelectorAll('.winner-card').forEach(card => {
+          const rank = parseInt(card.querySelector('.rank-label')?.textContent?.match(/\d/)?.[0] || '1');
+          const name = card.querySelector('h3')?.textContent?.trim() || '';
+          const store = card.querySelector('p.text-sm')?.textContent?.trim() || '';
+          const reward = card.querySelector('.reward-badge span:last-child')?.textContent?.trim() || '';
+          const img = card.querySelector('.photo-wrapper img');
+          const photoSrc = img?.src || '';
 
-      // Hide confetti canvas and dropdown during capture
-      const confettiCanvas = document.getElementById('confetti-canvas');
-      if (confettiCanvas) confettiCanvas.style.display = 'none';
-      if (dropdown) dropdown.style.display = 'none';
-
-      // Wait a frame for hiding to take effect
-      await new Promise(r => requestAnimationFrame(r));
-
-      // Replace ALL base64 images with placeholders BEFORE capture
-      // This prevents html2canvas from choking on massive data URLs
-      const originalImages = new Map();
-      const images = content.querySelectorAll('img');
-      images.forEach((img) => {
-        if (img.src.startsWith('data:')) {
-          originalImages.set(img, img.src);
-          img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect fill="%23e5e7eb" width="200" height="200"/><text x="100" y="110" text-anchor="middle" fill="%239ca3af" font-size="14" font-family="system-ui">Foto</text></svg>';
-        }
+          winners.push({ rank, name, store, reward, photoSrc });
+        });
+        if (regionName) regions.push({ name: regionName, winners });
       });
 
-      let resultCanvas;
-      try {
-        const html2canvas = await loadHtml2Canvas();
+      // Canvas dimensions - fixed size for consistent output
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const width = 1200;
+      const height = 1600;
+      canvas.width = width;
+      canvas.height = height;
 
-        // Calculate safe dimensions - limit max size to prevent memory issues
-        const maxDimension = 2000;
-        const width = Math.min(content.scrollWidth, maxDimension);
-        const height = Math.min(content.scrollHeight, maxDimension);
+      // Fill white background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
 
-        resultCanvas = await html2canvas(content, {
-          scale: 1,
-          useCORS: true,
-          allowTaint: true,
-          logging: true,
-          backgroundColor: '#ffffff',
-          width: width,
-          height: height,
-          foreignObjectRendering: false,
-          imageTimeout: 15000,
-          ignoreElements: (el) => {
-            return el.id === 'shareDropdown' || el.id === 'confetti-canvas' || el.closest('#shareDropdown');
-          },
-          // Add windowWidth/windowHeight to help with fixed elements
-          windowWidth: width,
-          windowHeight: height,
-        });
+      // Draw header
+      ctx.fillStyle = '#00b894';
+      ctx.fillRect(0, 0, width, 140);
 
-        console.log('Canvas captured:', resultCanvas.width, 'x', resultCanvas.height);
-      } catch (e) {
-        console.error('html2canvas error:', e);
-        originalImages.forEach((src, img) => { img.src = src; });
-        if (confettiCanvas) confettiCanvas.style.display = '';
-        if (dropdown) dropdown.style.display = '';
-        throw new Error('html2canvas gagal: ' + e.message);
+      // OPPO Logo area
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 48px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('OPPO', width / 2, 70);
+
+      // Event title
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px system-ui, sans-serif';
+      ctx.fillText('PODIUM AVANTO', width / 2, 110);
+
+      // Subtitle
+      const subtitleEl = document.querySelector('header h1');
+      const subtitle = subtitleEl?.textContent?.trim() || 'BULAN DESEMBER 2026';
+      ctx.font = '18px system-ui, sans-serif';
+      ctx.fillText(subtitle, width / 2, 135);
+
+      // Draw regions in 2x2 grid
+      const regionColors = {
+        'BJM': ['#a855f7', '#9333ea'],
+        'BJB': ['#f43f5e', '#ec4899'],
+        'BDL': ['#3b82f6', '#4f46e5'],
+        'BANUA': ['#10b981', '#0d9488'],
+      };
+
+      const regionOrder = ['BJM', 'BJB', 'BDL', 'BANUA'];
+      const colWidth = (width - 60) / 2;
+      const rowHeight = (height - 180) / 2;
+      let x = 30, y = 160;
+
+      for (let i = 0; i < regionOrder.length; i++) {
+        const regionName = regionOrder[i];
+        const region = regions.find(r => r.name === regionName);
+        if (!region) continue;
+
+        const colors = regionColors[regionName] || ['#6b7280', '#4b5563'];
+
+        // Region header background
+        const gradient = ctx.createLinearGradient(x, y, x + colWidth, y + 60);
+        gradient.addColorStop(0, colors[0]);
+        gradient.addColorStop(1, colors[1]);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x, y, colWidth, 60);
+
+        // Region name
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(regionName, x + colWidth / 2, y + 40);
+
+        // Draw 3 winners
+        const winnerHeight = (rowHeight - 70) / 3;
+        for (let j = 0; j < 3; j++) {
+          const winner = region.winners.find(w => w.rank === j + 1);
+          if (!winner) continue;
+
+          const wy = y + 70 + j * winnerHeight;
+          const cardX = x + 15;
+          const cardWidth = colWidth - 30;
+
+          // Card background
+          ctx.fillStyle = j === 0 ? '#fffdf5' : (j === 1 ? '#fafafa' : '#fef9f0');
+          ctx.fillRect(cardX, wy, cardWidth, winnerHeight - 10);
+
+          // Rank badge
+          const rankColors = ['#fbbf24', '#9ca3af', '#f59e0b'];
+          ctx.fillStyle = rankColors[j];
+          ctx.beginPath();
+          ctx.arc(cardX + 30, wy + winnerHeight / 2, 25, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = j === 1 ? '#1f2937' : '#ffffff';
+          ctx.font = 'bold 20px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${j + 1}`, cardX + 30, wy + winnerHeight / 2 + 7);
+
+          // Photo placeholder
+          ctx.fillStyle = '#e5e7eb';
+          ctx.beginPath();
+          ctx.arc(cardX + 90, wy + winnerHeight / 2, 35, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Try to draw actual photo if it's a valid URL (not base64)
+          if (winner.photoSrc && !winner.photoSrc.startsWith('data:')) {
+            try {
+              const img = new Image();
+              img.crossOrigin = 'anonymous';
+              await new Promise((resolve) => {
+                img.onload = resolve;
+                img.onerror = resolve;
+                img.src = winner.photoSrc;
+              });
+              if (img.complete && img.naturalWidth > 0) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cardX + 90, wy + winnerHeight / 2, 35, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.drawImage(img, cardX + 55, wy + winnerHeight / 2 - 35, 70, 70);
+                ctx.restore();
+              }
+            } catch { /* ignore */ }
+          }
+
+          // Photo label if no image
+          if (!winner.photoSrc || winner.photoSrc.startsWith('data:')) {
+            ctx.fillStyle = '#9ca3af';
+            ctx.font = '14px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Foto', cardX + 90, wy + winnerHeight / 2 + 5);
+          }
+
+          // Name
+          ctx.fillStyle = '#111827';
+          ctx.font = 'bold 20px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(winner.name, cardX + 140, wy + winnerHeight / 2 - 15);
+
+          // Store / Sales Area
+          ctx.fillStyle = '#6b7280';
+          ctx.font = '14px system-ui, sans-serif';
+          ctx.fillText(winner.store, cardX + 140, wy + winnerHeight / 2 + 10);
+
+          // Sales Area label
+          ctx.fillStyle = '#9ca3af';
+          ctx.font = '12px system-ui, sans-serif';
+          ctx.fillText('Sales Area', cardX + 140, wy + winnerHeight / 2 + 30);
+
+          // Reward
+          const rewardColors = ['#fbbf24', '#9ca3af', '#f59e0b'];
+          ctx.fillStyle = rewardColors[j];
+          ctx.fillRect(cardX + cardWidth - 280, wy + winnerHeight / 2 - 20, 260, 40);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 14px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(winner.reward, cardX + cardWidth - 150, wy + winnerHeight / 2 + 5);
+        }
+
+        // Next position
+        if (i === 1) {
+          x = 30;
+          y += rowHeight;
+        } else {
+          x += colWidth + 30;
+        }
       }
 
-      // Restore original images
-      originalImages.forEach((src, img) => { img.src = src; });
+      // Footer
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Selamat kepada semua pemenang! 🎉', width / 2, height - 40);
+      ctx.fillText('PODIUM AVANTO · Banjarmasin BIG', width / 2, height - 20);
 
-      // Restore elements
-      if (confettiCanvas) confettiCanvas.style.display = '';
-      if (dropdown) dropdown.style.display = '';
-
-      // Convert to JPEG blob with error handling
+      // Convert to blob
       return new Promise((resolve, reject) => {
-        try {
-          resultCanvas.toBlob((blob) => {
-            if (blob) {
-              console.log('Blob created:', blob.size, 'bytes');
-              resolve(blob);
-            } else {
-              reject(new Error('canvas.toBlob returned null'));
-            }
-          }, 'image/jpeg', 0.85);
-        } catch (e) {
-          reject(new Error('toBlob error: ' + e.message));
-        }
+        canvas.toBlob((blob) => {
+          if (blob) {
+            console.log('Canvas blob created:', blob.size, 'bytes');
+            resolve(blob);
+          } else {
+            reject(new Error('canvas.toBlob returned null'));
+          }
+        }, 'image/jpeg', 0.9);
       });
     }
 
