@@ -1,0 +1,32 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Missing Supabase env vars: PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY');
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+export interface Winner {
+  rank: 1 | 2 | 3;
+  name: string;
+  store: string;
+  reward: string;
+  photo: string;
+}
+
+export interface RegionWinners {
+  id?: string;
+  region: string;
+  winners: Winner[];
+}
+
+export interface EventInfo {
+  id?: string;
+  name: string;
+  subtitle: string;
+  location: string;
+  year: string;
+}

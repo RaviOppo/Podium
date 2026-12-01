@@ -1,0 +1,55 @@
+---
+import WinnerCard from './WinnerCard.astro';
+
+interface Props {
+  region: import('../data/winners').RegionWinners;
+  regionIndex: number;
+}
+
+const { region, regionIndex } = Astro.props;
+
+const regionColors = {
+  BJM: { start: '#a855f7', end: '#9333ea' },
+  BJB: { start: '#f43f5e', end: '#ec4899' },
+  BDL: { start: '#3b82f6', end: '#4f46e5' },
+  BANUA: { start: '#10b981', end: '#0d9488' },
+};
+const { start, end } = regionColors[region.region as keyof typeof regionColors] || { start: '#6b7280', end: '#4b5563' };
+---
+
+<style>
+  .region-column {
+    animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--region-delay, 0) * 100ms);
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .region-column { animation: none !important; opacity: 1; }
+  }
+</style>
+
+<section
+  class="region-column flex flex-col flex-1 min-w-[280px] max-w-full"
+  style={`--region-delay: ${regionIndex};`}
+>
+  <header class="relative rounded-t-2xl px-5 py-5 text-white text-center overflow-hidden"
+          style={`background: linear-gradient(135deg, ${start} 0%, ${end} 100%);`}>
+    <div class="absolute inset-0 bg-black/5" />
+    <div class="relative z-10 flex flex-col items-center gap-1">
+      <span class="text-xs font-semibold uppercase tracking-widest opacity-90">REGION</span>
+      <h2 class="text-2xl font-extrabold tracking-tight drop-shadow-sm">{region.region}</h2>
+    </div>
+    <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-white/30 rounded-t-full" />
+  </header>
+
+  <div class="flex-1 flex flex-col justify-between p-4 gap-4 bg-white/50 rounded-b-2xl border-t border-white/30">
+    {region.winners.map((winner, i) => (
+      <WinnerCard winner={winner} index={i} />
+    ))}
+  </div>
+</section>

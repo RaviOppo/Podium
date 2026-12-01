@@ -1,0 +1,216 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import RegionColumn from '../../components/RegionColumn.astro';
+import { supabase, type RegionWinners, type EventInfo } from '../../lib/supabase';
+
+async function getData() {
+  const [{ data: regionsData }, { data: eventInfo }] = await Promise.all([
+    supabase.from('regions').select('*').order('id'),
+    supabase.from('event_info').select('*').single(),
+  ]);
+
+  return {
+    regionsData: (regionsData as RegionWinners[]) || [],
+    eventInfo: (eventInfo as EventInfo) || { name: 'PODIUM AVANTO', subtitle: 'BULAN NOVEMBER', location: 'BANJARMASIN BIG', year: '2026' },
+  };
+}
+
+const { regionsData, eventInfo } = await getData();
+---
+
+<Layout title={`${eventInfo.name} ${eventInfo.subtitle} - ${eventInfo.location}`}>
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <main class="min-h-screen relative px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+    <!-- Hero Section -->
+    <header class="max-w-7xl mx-auto mb-12 sm:mb-16 text-center relative z-10">
+      <!-- Decorative background blobs -->
+      <div class="absolute inset-0 -z-10 opacity-30" aria-hidden="true">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-amber-400/20 to-transparent blur-3xl" />
+        <div class="absolute top-1/4 right-0 w-[300px] h-[300px] rounded-full bg-gradient-to-bl from-emerald-400/15 to-transparent blur-3xl" />
+        <div class="absolute bottom-1/4 left-0 w-[300px] h-[300px] rounded-full bg-gradient-to-tr from-violet-400/15 to-transparent blur-3xl" />
+      </div>
+
+      <!-- Event badge -->
+      <div class="relative inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/80 backdrop-blur-sm border border-neutral-200 shadow-lg mb-6 animate-fade-in-down" style="animation-delay: 100ms;">
+        <span class="text-lg" aria-hidden="true">🏆</span>
+        <span class="text-sm font-semibold text-neutral-700 uppercase tracking-wider">
+          {eventInfo.year} · {eventInfo.location}
+        </span>
+      </div>
+
+      <!-- Main title with gradient -->
+      <div class="relative animate-fade-in-up" style="animation-delay: 200ms;">
+        <h1 class="font-display text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold tracking-tight
+                     bg-gradient-to-r from-neutral-900 via-neutral-700 to-neutral-900 bg-clip-text text-transparent
+                     leading-[1.05]">
+          {eventInfo.name}
+        </h1>
+        <!-- Decorative underline -->
+        <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-3/4 max-w-[400px] h-1.5 -mt-2
+                    bg-gradient-to-r from-transparent via-amber-400 to-transparent rounded-full opacity-60" />
+      </div>
+
+      <!-- Subtitle with accent -->
+      <p class="font-display mt-6 text-xl sm:text-2xl md:text-3xl font-bold text-neutral-600 animate-fade-in-up" style="animation-delay: 300ms;">
+        <span class="relative">
+          {eventInfo.subtitle}
+        </span>
+      </p>
+
+      <!-- Divider with icon -->
+      <div class="mt-10 flex items-center justify-center gap-4 animate-fade-in-up" style="animation-delay: 400ms;">
+        <div class="flex-1 max-w-[100px] h-px bg-gradient-to-r from-transparent via-neutral-300 to-transparent" />
+        <span class="relative px-6 py-2 bg-white/90 backdrop-blur-sm rounded-full border border-neutral-200 text-sm font-medium text-neutral-700 shadow-sm
+                    flex items-center gap-2">
+          <span class="text-base" aria-hidden="true">✦</span>
+          Pemenang Resmi
+          <span class="text-base" aria-hidden="true">✦</span>
+        </span>
+        <div class="flex-1 max-w-[100px] h-px bg-gradient-to-r from-transparent via-neutral-300 to-transparent" />
+      </div>
+    </header>
+
+    <!-- Regions Grid -->
+    <section class="max-w-7xl mx-auto relative z-10" aria-label="Daftar pemenang per region">
+      <div
+        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 lg:gap-7"
+        role="list"
+      >
+        {regionsData.map((region, i) => (
+          <RegionColumn region={region} regionIndex={i} />
+        ))}
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="max-w-7xl mx-auto mt-12 sm:mt-16 text-center relative z-10 animate-fade-in-up animation-delay-500">
+      <p class="text-sm text-neutral-500 font-medium">
+        Selamat kepada semua pemenang! 🎉
+      </p>
+      <p class="text-xs text-neutral-400 mt-2 tracking-wide">
+        PODIUM AVANTO Bulan November {eventInfo.year} · Banjarmasin BIG
+      </p>
+    </footer>
+  </main>
+
+  <!-- Global Styles for Animations -->
+  <style is:global>
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(24px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-24px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-fade-in-up {
+      animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .animate-fade-in-down {
+      animation: fadeInDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .animation-delay-200 { animation-delay: 200ms; }
+    .animation-delay-300 { animation-delay: 300ms; }
+    .animation-delay-500 { animation-delay: 500ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-fade-in-up, .animate-fade-in-down {
+        animation: none !important;
+        opacity: 1;
+      }
+    }
+  </style>
+
+  <!-- Confetti Script (optimized) -->
+  <script>
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    const colors = ['#00b894', '#00ce9f', '#fbbf24', '#f59e0b', '#ffffff'];
+    const confettiCount = 40; // Reduced from 100
+    const confetti = [];
+    const gravity = 0.4;
+    const drag = 0.98;
+
+    for (let i = 0; i < confettiCount; i++) {
+      confetti.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        size: Math.random() * 8 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        velocityY: Math.random() * 3 + 1,
+        velocityX: (Math.random() - 0.5) * 1.5,
+        rotation: Math.random() * 360,
+        rotationSpeed: (Math.random() - 0.5) * 4,
+        shape: Math.random() > 0.5,
+        opacity: 1,
+      });
+    }
+
+    let rafId;
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let active = 0;
+      for (const c of confetti) {
+        if (c.y < canvas.height + 30 && c.opacity > 0.05) {
+          active++;
+          c.velocityY += gravity;
+          c.velocityX *= drag;
+          c.y += c.velocityY;
+          c.x += c.velocityX;
+          c.rotation += c.rotationSpeed;
+          if (c.y > canvas.height * 0.7) c.opacity -= 0.02;
+
+          ctx.globalAlpha = c.opacity;
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rotation * Math.PI / 180);
+          ctx.fillStyle = c.color;
+          c.shape
+            ? ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size)
+            : (ctx.beginPath(), ctx.arc(0, 0, c.size / 2, 0, Math.PI * 2), ctx.fill());
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+      }
+
+      if (active > 0) {
+        rafId = requestAnimationFrame(animate);
+      } else {
+        canvas.style.transition = 'opacity 1s ease-out';
+        canvas.style.opacity = '0';
+        setTimeout(() => canvas.remove(), 1000);
+      }
+    }
+
+    setTimeout(() => { rafId = requestAnimationFrame(animate); }, 1200);
+
+    // Cleanup on unload
+    window.addEventListener('beforeunload', () => cancelAnimationFrame(rafId));
+  </script>
+</Layout>

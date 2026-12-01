@@ -1,0 +1,261 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { supabase, type RegionWinners, type EventInfo } from '../lib/supabase';
+
+async function getData() {
+  const [{ data: regionsData }, { data: eventInfo }] = await Promise.all([
+    supabase.from('regions').select('*').order('id'),
+    supabase.from('event_info').select('*').single(),
+  ]);
+
+  return {
+    regionsData: (regionsData as RegionWinners[]) || [],
+    eventInfo: (eventInfo as EventInfo) || { name: 'PODIUM AVANTO', subtitle: 'BULAN NOVEMBER', location: 'BANJARMASIN BIG', year: '2026' },
+  };
+}
+
+const { regionsData, eventInfo } = await getData();
+---
+
+<Layout title="Admin - PODIUM AVANTO">
+  <style is:global>
+    .admin-container { max-width: 1000px; margin: 0 auto; padding: 2rem 1rem; }
+    .section { background: white; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #e5e7eb; }
+    .section h2 { font-size: 1.125rem; font-weight: 700; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid #e5e7eb; }
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; color: #374151; }
+    .field input, .field select, .field textarea { width: 100%; padding: 0.625rem 0.875rem; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.875rem; transition: border-color 0.15s, box-shadow 0.15s; box-sizing: border-box; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: #00b894; box-shadow: 0 0 0 3px rgba(0,184,148,0.15); }
+    .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+    .btn { padding: 0.625rem 1.25rem; border-radius: 8px; font-weight: 600; font-size: 0.875rem; cursor: pointer; transition: all 0.15s; border: none; }
+    .btn-primary { background: #00b894; color: white; }
+    .btn-primary:hover { background: #00a383; }
+    .btn-primary:disabled { background: #6ee7b7; cursor: not-allowed; }
+    .btn-secondary { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+    .btn-secondary:hover { background: #e5e7eb; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-group { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+    .region-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .region-tab { padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.875rem; font-weight: 600; cursor: pointer; border: 1px solid #d1d5db; background: white; transition: all 0.15s; }
+    .region-tab.active { background: #00b894; color: white; border-color: #00b894; }
+    .region-tab:hover:not(.active) { background: #f3f4f6; }
+    .winner-card-admin { background: #fafafa; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+    .winner-card-admin h4 { font-size: 0.875rem; font-weight: 700; margin-bottom: 0.75rem; color: #374151; }
+    .photo-preview { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid #e5e7eb; background: #f3f4f6; }
+    .status-msg { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.875rem; display: none; }
+    .status-msg.success { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .status-msg.error { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .tab { padding: 0.75rem 1.5rem; border-radius: 8px 8px 0 0; font-weight: 600; cursor: pointer; background: #f3f4f6; color: #6b7280; border: 1px solid #e5e7eb; border-bottom: none; }
+    .tab.active { background: white; color: #00b894; border-bottom: 2px solid #00b894; margin-bottom: -1px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    @media (max-width: 640px) { .admin-container { padding: 1rem; } .field-row { grid-template-columns: 1fr; } }
+  </style>
+
+  <div class="admin-container">
+    <header class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900">Admin Panel</h1>
+      <p class="text-gray-600 mt-1">Edit event info & winners. Changes saved to Supabase.</p>
+    </header>
+
+    <div class="status-msg" id="statusMsg"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="event">Event Info</button>
+      <button class="tab" role="tab" data-tab="winners">Winners</button>
+    </div>
+
+    <!-- Event Info Tab -->
+    <div class="tab-panel active" role="tabpanel" id="panel-event">
+      <div class="section">
+        <h2>Event Information</h2>
+        <div class="field-row">
+          <div class="field">
+            <label>Event Name</label>
+            <input type="text" id="eventName" value={eventInfo.name} />
+          </div>
+          <div class="field">
+            <label>Subtitle (Month)</label>
+            <input type="text" id="eventSubtitle" value={eventInfo.subtitle} placeholder="BULAN NOVEMBER" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Location</label>
+            <input type="text" id="eventLocation" value={eventInfo.location} placeholder="BANJARMASIN BIG" />
+          </div>
+          <div class="field">
+            <label>Year</label>
+            <input type="text" id="eventYear" value={eventInfo.year} placeholder="2026" />
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="saveEvent()">Save Event Info</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Winners Tab -->
+    <div class="tab-panel" role="tabpanel" id="panel-winners">
+      <div class="section">
+        <h2>Winners by Region</h2>
+        <div class="region-tabs" role="tablist" id="regionTabs">
+          {regionsData.map((r, i) => (
+            <button class={`region-tab ${i===0?'active':''}`} role="tab" data-region={r.region}>{r.region}</button>
+          ))}
+        </div>
+        <div id="winnerPanels">
+          {regionsData.map((region, ri) => (
+            <div class={`winner-panel ${ri===0?'active':''}`} role="tabpanel" data-region={region.region}>
+              {region.winners.map((w) => (
+                <div class="winner-card-admin" data-rank={w.rank} data-id={w.id}>
+                  <h4>Juara {w.rank} <span class="text-sm font-normal text-gray-500">({region.region})</span></h4>
+                  <div class="field-row">
+                    <div class="field" style="max-width: 80px;">
+                      <label>Photo</label>
+                      <img class="photo-preview" src={w.photo} alt="" id={`preview-${region.region}-${w.rank}`} />
+                      <input type="hidden" id={`photo-${region.region}-${w.rank}`} value={w.photo} />
+                      <input type="file" accept="image/*" class="mt-1" style="font-size: 0.75rem; padding: 0.25rem;" onchange={`handleImageUpload(this, '${region.region}', ${w.rank})`} />
+                    </div>
+                    <div class="field" style="flex: 1;">
+                      <label>Name</label>
+                      <input type="text" id={`name-${region.region}-${w.rank}`} value={w.name} />
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label>Store</label>
+                      <input type="text" id={`store-${region.region}-${w.rank}`} value={w.store} />
+                    </div>
+                    <div class="field">
+                      <label>Reward</label>
+                      <input type="text" id={`reward-${region.region}-${w.rank}`} value={w.reward} />
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <div class="btn-group">
+                <button class="btn btn-primary" onclick={`saveWinners('${region.region}')`}>Save {region.region}</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <footer class="mt-8 text-center text-sm text-gray-500">
+      <p>Changes saved directly to Supabase. Podium page updates on next visit.</p>
+    </footer>
+  </div>
+
+  <script is:inline>
+    function showStatus(msg, success) {
+      const el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      el.className = 'status-msg ' + (success ? 'success' : 'error');
+      setTimeout(() => { el.style.display = 'none'; }, 3000);
+    }
+
+    function setLoading(btn, loading) {
+      btn.disabled = loading;
+      btn.textContent = loading ? 'Menyimpan...' : btn.dataset.originalText;
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      };
+    });
+
+    // Region tabs
+    document.querySelectorAll('.region-tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.region-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.winner-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelector(`.winner-panel[data-region="${btn.dataset.region}"]`).classList.add('active');
+      };
+    });
+
+    // Store original button text
+    document.querySelectorAll('.btn-primary').forEach(btn => {
+      btn.dataset.originalText = btn.textContent;
+    });
+
+    async function saveEvent() {
+      const btn = document.querySelector('#panel-event .btn-primary');
+      setLoading(btn, true);
+      try {
+        const data = {
+          name: document.getElementById('eventName').value,
+          subtitle: document.getElementById('eventSubtitle').value,
+          location: document.getElementById('eventLocation').value,
+          year: document.getElementById('eventYear').value
+        };
+        const { error } = await fetch('/api/event', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        }).then(r => r.json());
+        if (error) throw new Error(error);
+        showStatus('Event info saved to Supabase!', true);
+      } catch (e) {
+        showStatus('Save failed: ' + e.message, false);
+      } finally {
+        setLoading(btn, false);
+      }
+    }
+
+    async function saveWinners(region) {
+      const btn = document.querySelector(`[data-region="${region}"] .btn-primary`);
+      setLoading(btn, true);
+      try {
+        const panels = document.querySelectorAll(`[data-region="${region}"] .winner-card-admin`);
+        const winners = [];
+        panels.forEach(p => {
+          const rank = parseInt(p.dataset.rank);
+          const prefix = `${region}-${rank}`;
+          winners.push({
+            id: p.dataset.id || undefined,
+            rank,
+            name: document.getElementById(`name-${prefix}`).value,
+            store: document.getElementById(`store-${prefix}`).value,
+            reward: document.getElementById(`reward-${prefix}`).value,
+            photo: document.getElementById(`photo-${prefix}`).value
+          });
+        });
+
+        const { error } = await fetch('/api/regions/' + region, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ region, winners })
+        }).then(r => r.json());
+        if (error) throw new Error(error);
+        showStatus(`${region} winners saved to Supabase!`, true);
+      } catch (e) {
+        showStatus('Save failed: ' + e.message, false);
+      } finally {
+        setLoading(btn, false);
+      }
+    }
+
+    function handleImageUpload(input, region, rank) {
+      const file = input.files[0];
+      if (!file) return;
+      if (file.size > 500000) { alert('Max 500KB'); return; }
+      const reader = new FileReader();
+      reader.onload = e => {
+        const prefix = `${region}-${rank}`;
+        document.getElementById(`photo-${prefix}`).value = e.target.result;
+        document.getElementById(`preview-${prefix}`).src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  </script>
+</Layout>
