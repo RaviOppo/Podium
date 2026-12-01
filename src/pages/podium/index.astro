@@ -293,66 +293,64 @@ const { regionsData, eventInfo } = await getData();
       // Wait a frame for hiding to take effect
       await new Promise(r => requestAnimationFrame(r));
 
-      try {
-        // Replace ALL base64 images with placeholders BEFORE capture
-        // This prevents html2canvas from choking on massive data URLs
-        const originalImages = [];
-        const images = content.querySelectorAll('img');
-        images.forEach((img, idx) => {
-          if (img.src.startsWith('data:')) {
-            originalImages[idx] = img.src;
-            img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect fill="%23e5e7eb" width="200" height="200"/><text x="100" y="110" text-anchor="middle" fill="%239ca3af" font-size="14" font-family="system-ui">Foto</text></svg>';
-          }
-        });
+      // Replace ALL base64 images with placeholders BEFORE capture
+      // This prevents html2canvas from choking on massive data URLs
+      const originalImages = new Map(); // Use Map to store by element reference
+      const images = content.querySelectorAll('img');
+      images.forEach((img) => {
+        if (img.src.startsWith('data:')) {
+          originalImages.set(img, img.src);
+          img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect fill="%23e5e7eb" width="200" height="200"/><text x="100" y="110" text-anchor="middle" fill="%239ca3af" font-size="14" font-family="system-ui">Foto</text></svg>';
+        }
+      });
 
+      let resultCanvas;
+      try {
         // Use html2canvas with minimal options
         const html2canvas = await loadHtml2Canvas();
-        const resultCanvas = await html2canvas(content, {
-          scale: 1, // Use 1x scale for maximum compatibility
+        resultCanvas = await html2canvas(content, {
+          scale: 1,
           useCORS: true,
           allowTaint: true,
-          logging: false,
+          logging: true, // Enable logging to debug
           backgroundColor: '#ffffff',
           width: content.scrollWidth,
           height: content.scrollHeight,
           foreignObjectRendering: false,
-          imageTimeout: 5000,
+          imageTimeout: 10000,
           ignoreElements: (el) => {
             return el.id === 'shareDropdown' || el.id === 'confetti-canvas' || el.closest('#shareDropdown');
           },
         });
 
-        // Restore original images
-        images.forEach((img, idx) => {
-          if (originalImages[idx]) img.src = originalImages[idx];
-        });
-
-        // Restore elements
-        if (confettiCanvas) confettiCanvas.style.display = '';
-        if (dropdown) dropdown.style.display = '';
-
         console.log('Canvas captured:', resultCanvas.width, 'x', resultCanvas.height);
-
-        // Convert to JPEG blob
-        return new Promise((resolve, reject) => {
-          resultCanvas.toBlob((blob) => {
-            if (blob) {
-              console.log('Blob created:', blob.size, 'bytes');
-              resolve(blob);
-            } else {
-              reject(new Error('Failed to create blob'));
-            }
-          }, 'image/jpeg', 0.8);
-        });
       } catch (e) {
-        // Restore original images on error
-        const images = content.querySelectorAll('img');
-        // Note: originalImages would be out of scope here, but error is unlikely after capture
+        console.error('html2canvas error:', e);
+        // Restore images before re-throwing
+        originalImages.forEach((src, img) => { img.src = src; });
         if (confettiCanvas) confettiCanvas.style.display = '';
         if (dropdown) dropdown.style.display = '';
-        console.error('Capture error:', e);
-        throw e;
+        throw new Error('html2canvas gagal: ' + e.message);
       }
+
+      // Restore original images
+      originalImages.forEach((src, img) => { img.src = src; });
+
+      // Restore elements
+      if (confettiCanvas) confettiCanvas.style.display = '';
+      if (dropdown) dropdown.style.display = '';
+
+      // Convert to JPEG blob
+      return new Promise((resolve, reject) => {
+        resultCanvas.toBlob((blob) => {
+          if (blob) {
+            console.log('Blob created:', blob.size, 'bytes');
+            resolve(blob);
+          } else {
+            reject(new Error('Failed to create blob - canvas.toBlob returned null'));
+          }
+        }, 'image/jpeg', 0.85);
+      });
     }
 
     async function saveAsJpg() {
