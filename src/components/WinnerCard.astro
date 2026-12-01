@@ -113,6 +113,11 @@ const t = rankTokens[winner.rank];
     </p>
     <p class="text-xs text-neutral-400 mb-1 font-medium uppercase tracking-wider">Sales Area</p>
 
+    <p class="text-xs text-emerald-600 mb-2 font-bold tracking-wide flex items-center gap-1">
+      <span aria-hidden="true">📊</span>
+      {winner.transactions.toLocaleString('id-ID')} Transaksi
+    </p>
+
     <div class={`reward-badge mt-auto w-full px-4 py-3 rounded-xl ${t.badge} ${t.badgeText} text-sm font-semibold shadow-md flex items-center justify-center gap-2 border border-white/20`}>
       <span class="text-lg" aria-hidden="true">🎁</span>
       <span>{winner.reward}</span>

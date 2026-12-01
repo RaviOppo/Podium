@@ -142,6 +142,12 @@ const { regionsData, eventInfo } = await getData();
                       <input type="text" id={`reward-${region.region}-${w.rank}`} value={w.reward} />
                     </div>
                   </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label>Jumlah Transaksi</label>
+                      <input type="number" id={`transactions-${region.region}-${w.rank}`} value={w.transactions || 0} min="0" step="1" />
+                    </div>
+                  </div>
                 </div>
               ))}
               <div class="btn-group">
@@ -235,7 +241,8 @@ const { regionsData, eventInfo } = await getData();
             name: document.getElementById(`name-${prefix}`).value,
             store: document.getElementById(`store-${prefix}`).value,
             reward: document.getElementById(`reward-${prefix}`).value,
-            photo: document.getElementById(`photo-${prefix}`).value
+            photo: document.getElementById(`photo-${prefix}`).value,
+            transactions: parseInt(document.getElementById(`transactions-${prefix}`).value) || 0
           });
         });
 

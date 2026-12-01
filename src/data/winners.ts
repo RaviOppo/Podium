@@ -4,6 +4,7 @@ export interface Winner {
   store: string;
   reward: string;
   photo: string;
+  transactions: number;
 }
 
 export interface RegionWinners {
@@ -21,6 +22,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Maju Jaya',
         reward: 'Motor Honda Beat + Rp 10.000.000',
         photo: '/images/bjm-1.jpg',
+        transactions: 1250,
       },
       {
         rank: 2,
@@ -28,6 +30,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Warung Bahagia',
         reward: 'Motor Honda Vario + Rp 5.000.000',
         photo: '/images/bjm-2.jpg',
+        transactions: 890,
       },
       {
         rank: 3,
@@ -35,6 +38,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Makmur Jaya',
         reward: 'Smartphone Samsung A55 + Rp 2.500.000',
         photo: '/images/bjm-3.jpg',
+        transactions: 567,
       },
     ],
   },
@@ -47,6 +51,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Sukses Bersama',
         reward: 'Motor Honda Beat + Rp 10.000.000',
         photo: '/images/bjb-1.jpg',
+        transactions: 1180,
       },
       {
         rank: 2,
@@ -54,6 +59,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Berkah Usaha',
         reward: 'Motor Honda Vario + Rp 5.000.000',
         photo: '/images/bjb-2.jpg',
+        transactions: 820,
       },
       {
         rank: 3,
@@ -61,6 +67,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Gemilang',
         reward: 'Smartphone Samsung A55 + Rp 2.500.000',
         photo: '/images/bjb-3.jpg',
+        transactions: 510,
       },
     ],
   },
@@ -73,6 +80,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Jaya Abadi',
         reward: 'Motor Honda Beat + Rp 10.000.000',
         photo: '/images/bdl-1.jpg',
+        transactions: 1090,
       },
       {
         rank: 2,
@@ -80,6 +88,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Berkah Tani',
         reward: 'Motor Honda Vario + Rp 5.000.000',
         photo: '/images/bdl-2.jpg',
+        transactions: 750,
       },
       {
         rank: 3,
@@ -87,6 +96,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Sejahtera',
         reward: 'Smartphone Samsung A55 + Rp 2.500.000',
         photo: '/images/bdl-3.jpg',
+        transactions: 480,
       },
     ],
   },
@@ -99,6 +109,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Berkah Jaya',
         reward: 'Motor Honda Beat + Rp 10.000.000',
         photo: '/images/banua-1.jpg',
+        transactions: 1020,
       },
       {
         rank: 2,
@@ -106,6 +117,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Warung Makmur',
         reward: 'Motor Honda Vario + Rp 5.000.000',
         photo: '/images/banua-2.jpg',
+        transactions: 690,
       },
       {
         rank: 3,
@@ -113,6 +125,7 @@ export const regionsData: RegionWinners[] = [
         store: 'Toko Sumber Rezeki',
         reward: 'Smartphone Samsung A55 + Rp 2.500.000',
         photo: '/images/banua-3.jpg',
+        transactions: 430,
       },
     ],
   },

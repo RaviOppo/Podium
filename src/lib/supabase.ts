@@ -22,6 +22,7 @@ export interface Winner {
   store: string;
   reward: string;
   photo: string;
+  transactions: number;
 }
 
 export interface RegionWinners {

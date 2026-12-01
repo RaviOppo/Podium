@@ -285,8 +285,11 @@ const { regionsData, eventInfo } = await getData();
           const reward = card.querySelector('.reward-badge span:last-child')?.textContent?.trim() || '';
           const img = card.querySelector('.photo-wrapper img');
           const photoSrc = img?.src || '';
+          // Get transactions from the DOM
+          const transEl = card.querySelector('p.text-emerald-600');
+          const transactions = transEl ? parseInt(transEl.textContent?.replace(/[^\d]/g, '') || '0') : 0;
 
-          winners.push({ rank, name, store, reward, photoSrc });
+          winners.push({ rank, name, store, reward, photoSrc, transactions });
         });
         if (regionName) regions.push({ name: regionName, winners });
       });
@@ -591,6 +594,14 @@ const { regionsData, eventInfo } = await getData();
           ctx.fillStyle = '#9ca3af';
           ctx.font = '12px system-ui, sans-serif';
           ctx.fillText('Sales Area', infoX, wy + cardH / 2 + 28);
+
+          // Transactions
+          ctx.fillStyle = '#059669'; // emerald-600
+          ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          const transText = '📊 ' + winner.transactions.toLocaleString('id-ID') + ' Transaksi';
+          ctx.fillText(transText, infoX, wy + cardH / 2 + 48);
 
           // ===== REWARD BADGE (right side) =====
           const rewardW = 220;
